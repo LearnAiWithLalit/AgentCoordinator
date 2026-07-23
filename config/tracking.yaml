@@ -1,0 +1,111 @@
+# Token Tracking and Cost Management Configuration
+
+# Cost alerts configuration
+cost_alerts:
+  # Daily cost limit (USD)
+  daily_limit: 10.00
+
+  # Monthly cost limit (USD)
+  monthly_limit: 200.00
+
+  # Warning threshold (percentage)
+  warn_at_percent: 80
+
+  # Hard stop when limit reached
+  hard_stop: false
+
+  # Fallback mode when approaching limit
+  # Options: local_only, auto, cloud_only
+  fallback_mode: local_only
+
+  # Alert channels
+  alert_channels:
+    - console
+    - log
+
+  # Spike detection
+  spike_detection:
+    enabled: true
+    threshold_multiplier: 2.0
+
+# Storage configuration
+storage:
+  # Database path (relative to ~/.aider/)
+  db_path: "usage.db"
+
+  # Auto-cleanup old logs
+  auto_cleanup:
+    enabled: true
+    days_to_keep: 90
+
+  # Daily aggregation
+  auto_aggregate:
+    enabled: true
+    run_at_hour: 1  # 1 AM
+
+# Dashboard configuration
+dashboard:
+  # Auto-show after N requests
+  auto_show_after: 10
+
+  # Compact stats in prompt
+  show_in_prompt: true
+
+  # Update frequency (seconds) for live dashboard
+  update_frequency: 5
+
+# Optimization configuration
+optimizer:
+  # Auto-suggest optimizations
+  auto_suggest: true
+
+  # Suggestion frequency (after N requests)
+  suggest_after_requests: 20
+
+  # Quality preference for recommendations
+  # Options: speed, quality, cost, balanced
+  default_quality_preference: balanced
+
+  # Cost threshold for warnings (per request)
+  warning_cost_threshold: 0.05
+
+# Report configuration
+reports:
+  # Default format
+  # Options: text, json, markdown, csv
+  default_format: text
+
+  # Auto-generate reports
+  auto_generate:
+    daily: true
+    weekly: true
+    monthly: true
+
+  # Report output directory
+  output_dir: "~/.aider/reports"
+
+# Custom pricing (optional - overrides defaults)
+custom_pricing: null
+  # Example:
+  # anthropic:
+  #   custom-model:
+  #     input_price: 0.000001
+  #     output_price: 0.000002
+
+# Per-provider daily limits
+per_provider_limits:
+  anthropic: 5.00
+  openai: 3.00
+  ollama: null  # No limit (free)
+
+# Budget tracking
+budget:
+  # Track session budgets
+  track_sessions: true
+
+  # Track per-agent budgets
+  track_agents: true
+
+  # Reset period
+  # Options: daily, weekly, monthly
+  reset_period: daily

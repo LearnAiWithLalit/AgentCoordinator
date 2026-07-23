@@ -1,0 +1,66 @@
+# Local-Only Configuration
+# For offline development or when you want to avoid cloud API costs
+
+ollama:
+  enabled: true
+  endpoint: http://localhost:11434
+  default_model: llama3.1
+  timeout: 120
+  max_failures: 3
+  priority: 1
+
+# Disable cloud providers
+anthropic:
+  enabled: false
+
+openai:
+  enabled: false
+
+failover:
+  mode: local_only
+  max_retries: 3
+  circuit_breaker_threshold: 5
+  circuit_breaker_timeout: 30
+  timeout_threshold: 60  # More patient with local models
+  retry_backoff: true
+
+cost:
+  enabled: false  # No cost tracking needed for local-only
+
+agents:
+  code:
+    enabled: true
+    allowed_providers: ["ollama"]
+    default_provider: ollama
+    max_context: 8000
+
+  chat:
+    enabled: true
+    allowed_providers: ["ollama"]
+    default_provider: ollama
+    max_context: 4000
+
+  memory:
+    enabled: true
+    allowed_providers: ["ollama"]
+    default_provider: ollama
+    max_context: 10000
+
+  browser:
+    enabled: true
+    allowed_providers: ["ollama"]
+    default_provider: ollama
+    max_context: 2000
+
+user:
+  default_agent: chat
+  verbosity: normal
+  streaming: true
+  auto_save: true
+  color_scheme: auto
+
+logging:
+  level: INFO
+  format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+  file: ~/.aider/logs/assistant.log
+  mask_secrets: true

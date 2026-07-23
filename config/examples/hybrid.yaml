@@ -1,0 +1,95 @@
+# Hybrid Configuration
+# Balanced mix of local and cloud providers with smart failover
+
+ollama:
+  enabled: true
+  endpoint: http://localhost:11434
+  default_model: llama3.1
+  timeout: 120
+  max_failures: 3
+  priority: 1  # Try local first
+  quota:
+    requests_per_day: null
+    tokens_per_day: null
+
+anthropic:
+  enabled: true
+  api_key: ${ANTHROPIC_API_KEY}
+  default_model: claude-3-5-sonnet-20241022
+  max_tokens: 4096
+  timeout: 120
+  max_failures: 3
+  priority: 2  # Cloud backup
+  quota:
+    requests_per_day: 500
+    tokens_per_day: 500000
+
+openai:
+  enabled: true
+  api_key: ${OPENAI_API_KEY}
+  default_model: gpt-4o-mini
+  timeout: 120
+  max_failures: 3
+  priority: 3  # Secondary cloud backup
+  quota:
+    requests_per_day: 500
+    tokens_per_day: 500000
+
+failover:
+  mode: hybrid_balanced
+  max_retries: 2
+  circuit_breaker_threshold: 3
+  circuit_breaker_timeout: 60
+  timeout_threshold: 30  # Switch to cloud if local is slow
+  retry_backoff: true
+
+cost:
+  enabled: true
+  daily_limit: 20.0
+  monthly_limit: 200.0
+  warning_threshold: 0.8
+  currency: USD
+  per_provider_limits:
+    anthropic: 12.0
+    openai: 8.0
+
+agents:
+  # Simple tasks: use local
+  chat:
+    enabled: true
+    allowed_providers: ["ollama", "anthropic", "openai"]
+    default_provider: ollama
+    max_context: 4000
+
+  browser:
+    enabled: true
+    allowed_providers: ["ollama"]
+    default_provider: ollama
+    max_context: 2000
+
+  # Complex tasks: allow cloud fallback
+  code:
+    enabled: true
+    allowed_providers: ["ollama", "anthropic", "openai"]
+    default_provider: ollama  # Try local first
+    max_context: 8000
+
+  # Quality-critical tasks: prefer cloud
+  memory:
+    enabled: true
+    allowed_providers: ["anthropic", "ollama"]
+    default_provider: anthropic
+    max_context: 10000
+
+user:
+  default_agent: chat
+  verbosity: normal
+  streaming: true
+  auto_save: true
+  color_scheme: auto
+
+logging:
+  level: INFO
+  format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+  file: ~/.aider/logs/assistant.log
+  mask_secrets: true

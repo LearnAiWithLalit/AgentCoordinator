@@ -1,0 +1,114 @@
+# Enterprise Configuration
+# Multiple API keys, strict limits, comprehensive monitoring
+
+ollama:
+  enabled: true
+  endpoint: http://localhost:11434
+  default_model: llama3.1
+  timeout: 120
+  max_failures: 3
+  priority: 1
+  quota:
+    requests_per_day: null
+    tokens_per_day: null
+
+anthropic:
+  enabled: true
+  # Primary key from environment
+  api_key: ${ANTHROPIC_API_KEY}
+  # Additional keys: ANTHROPIC_API_KEY_1, ANTHROPIC_API_KEY_2, etc.
+  default_model: claude-3-5-sonnet-20241022
+  max_tokens: 4096
+  timeout: 120
+  max_failures: 3
+  priority: 2
+  quota:
+    requests_per_day: 5000  # High limits for production
+    tokens_per_day: 5000000
+
+openai:
+  enabled: true
+  # Primary key from environment
+  api_key: ${OPENAI_API_KEY}
+  # Additional keys: OPENAI_API_KEY_1, OPENAI_API_KEY_2, etc.
+  default_model: gpt-4o
+  timeout: 120
+  max_failures: 3
+  priority: 3
+  quota:
+    requests_per_day: 5000
+    tokens_per_day: 5000000
+
+failover:
+  mode: hybrid_balanced
+  max_retries: 2
+  circuit_breaker_threshold: 3
+  circuit_breaker_timeout: 60
+  timeout_threshold: 30
+  retry_backoff: true
+
+cost:
+  enabled: true
+  daily_limit: 200.0  # Higher limits for enterprise
+  monthly_limit: 5000.0
+  warning_threshold: 0.9  # Warn at 90%
+  currency: USD
+  per_provider_limits:
+    anthropic: 120.0
+    openai: 80.0
+
+agents:
+  code:
+    enabled: true
+    allowed_providers: ["ollama", "anthropic", "openai"]
+    default_provider: ollama
+    max_context: 16000  # Larger context for complex tasks
+
+  chat:
+    enabled: true
+    allowed_providers: ["ollama", "anthropic", "openai"]
+    default_provider: anthropic
+    max_context: 8000
+
+  memory:
+    enabled: true
+    allowed_providers: ["anthropic"]
+    default_provider: anthropic
+    max_context: 20000
+
+  browser:
+    enabled: true
+    allowed_providers: ["ollama", "openai"]
+    default_provider: ollama
+    max_context: 4000
+
+user:
+  default_agent: chat
+  verbosity: verbose  # Detailed logging for enterprise
+  streaming: true
+  auto_save: true
+  color_scheme: auto
+
+logging:
+  level: INFO
+  format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+  file: ~/.aider/logs/assistant.log
+  mask_secrets: true
+
+# Enterprise-specific settings
+enterprise:
+  # Enable audit logging
+  audit_log: true
+  audit_log_path: ~/.aider/logs/audit.log
+
+  # Key rotation
+  auto_rotate_keys: true
+  rotation_interval_days: 30
+
+  # Monitoring
+  metrics_enabled: true
+  metrics_endpoint: http://localhost:9090/metrics
+
+  # Compliance
+  data_retention_days: 90
+  pii_masking: true

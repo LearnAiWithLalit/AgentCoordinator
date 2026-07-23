@@ -1,0 +1,93 @@
+# Cost-Optimized Configuration
+# Minimize cloud API costs while maintaining functionality
+
+ollama:
+  enabled: true
+  endpoint: http://localhost:11434
+  default_model: llama3.1
+  timeout: 120
+  max_failures: 3
+  priority: 1  # Always try local first
+  quota:
+    requests_per_day: null
+    tokens_per_day: null
+
+anthropic:
+  enabled: true
+  api_key: ${ANTHROPIC_API_KEY}
+  default_model: claude-3-5-sonnet-20241022
+  max_tokens: 4096
+  timeout: 120
+  max_failures: 3
+  priority: 3  # Only use for critical tasks
+  quota:
+    requests_per_day: 100  # Strict limit
+    tokens_per_day: 100000
+
+openai:
+  enabled: true
+  api_key: ${OPENAI_API_KEY}
+  default_model: gpt-4o-mini  # Use cheaper model
+  timeout: 120
+  max_failures: 3
+  priority: 2  # Cheaper alternative
+  quota:
+    requests_per_day: 200
+    tokens_per_day: 200000
+
+failover:
+  mode: hybrid_cost_optimized
+  max_retries: 3  # Retry local more times before cloud
+  circuit_breaker_threshold: 5  # More tolerant of local failures
+  circuit_breaker_timeout: 60
+  timeout_threshold: 60  # Be patient with local models
+  retry_backoff: true
+
+cost:
+  enabled: true
+  daily_limit: 2.0  # Very strict limit
+  monthly_limit: 30.0
+  warning_threshold: 0.7  # Warn early
+  currency: USD
+  per_provider_limits:
+    anthropic: 1.0  # $1/day for premium model
+    openai: 1.0     # $1/day for cheaper model
+
+agents:
+  # Everything tries local first
+  code:
+    enabled: true
+    allowed_providers: ["ollama", "openai", "anthropic"]
+    default_provider: ollama
+    max_context: 8000
+
+  chat:
+    enabled: true
+    allowed_providers: ["ollama"]  # Chat stays local
+    default_provider: ollama
+    max_context: 4000
+
+  memory:
+    enabled: true
+    allowed_providers: ["ollama", "anthropic"]
+    default_provider: ollama
+    max_context: 10000
+
+  browser:
+    enabled: true
+    allowed_providers: ["ollama"]  # Light tasks stay local
+    default_provider: ollama
+    max_context: 2000
+
+user:
+  default_agent: chat
+  verbosity: quiet  # Less output
+  streaming: true
+  auto_save: true
+  color_scheme: auto
+
+logging:
+  level: WARNING  # Less verbose logging
+  format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+  file: ~/.aider/logs/assistant.log
+  mask_secrets: true

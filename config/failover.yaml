@@ -1,0 +1,238 @@
+# Failover Configuration for AI Assistant
+# Enhanced automatic failover logic with intelligent routing
+
+# ============================================================================
+# FAILOVER STRATEGY
+# ============================================================================
+
+failover:
+  # Enable automatic failover
+  enabled: true
+
+  # Failover Strategy:
+  # - priority: Try providers in configured order
+  # - cost: Choose cheapest available provider
+  # - speed: Choose fastest responding provider
+  # - quality: Choose most capable model
+  # - balanced: Balance cost, speed, and quality (recommended)
+  strategy: balanced
+
+  # Strategy weights (used for balanced mode)
+  # Must sum to 1.0 or will be normalized
+  weights:
+    cost: 0.3      # Importance of cost optimization
+    speed: 0.3     # Importance of response speed
+    quality: 0.4   # Importance of model quality
+
+  # ============================================================================
+  # RETRY CONFIGURATION
+  # ============================================================================
+
+  retry:
+    # Maximum retries per provider before moving to next
+    max_retries_per_provider: 3
+
+    # Maximum total retries across all providers
+    max_retries_total: 5
+
+    # Initial backoff delay in milliseconds
+    initial_backoff_ms: 1000
+
+    # Maximum backoff delay in milliseconds
+    max_backoff_ms: 60000
+
+    # Backoff multiplier for exponential backoff
+    backoff_multiplier: 2.0
+
+    # Jitter factor to add randomness (0.0-1.0)
+    # Helps prevent thundering herd problem
+    jitter_factor: 0.2
+
+  # ============================================================================
+  # CIRCUIT BREAKER
+  # ============================================================================
+
+  circuit_breaker:
+    # Number of consecutive failures before opening circuit
+    failure_threshold: 5
+
+    # Number of consecutive successes to close circuit from half-open
+    success_threshold: 2
+
+    # Timeout in seconds before attempting half-open state
+    timeout_seconds: 60
+
+    # Maximum concurrent requests allowed in half-open state
+    half_open_max_requests: 3
+
+  # ============================================================================
+  # HEALTH MONITORING
+  # ============================================================================
+
+  health_check:
+    # Enable active health checks
+    enabled: true
+
+    # Interval between health checks in seconds
+    interval_seconds: 60
+
+    # Timeout for health check requests in milliseconds
+    timeout_ms: 5000
+
+    # Health score thresholds
+    thresholds:
+      healthy: 80      # Score >= 80 is healthy
+      degraded: 50     # Score >= 50 is degraded
+      # Score < 50 is unhealthy
+
+    # Number of samples to keep for rolling averages
+    max_samples: 100
+
+  # ============================================================================
+  # QUOTA MANAGEMENT
+  # ============================================================================
+
+  quota:
+    # Enable quota tracking and enforcement
+    enabled: true
+
+    # Provider-specific quotas
+    providers:
+      ollama:
+        requests_per_day: null     # Unlimited (local)
+        tokens_per_day: null       # Unlimited (local)
+        cost_per_day: null         # Free (local)
+
+      anthropic:
+        requests_per_day: 1000
+        tokens_per_day: 1000000
+        cost_per_day: 5.0          # $5 per day
+        requests_per_month: 30000
+        tokens_per_month: 30000000
+        cost_per_month: 100.0      # $100 per month
+
+      openai:
+        requests_per_day: 1000
+        tokens_per_day: 1000000
+        cost_per_day: 5.0
+        requests_per_month: 30000
+        tokens_per_month: 30000000
+        cost_per_month: 100.0
+
+    # Warning threshold (0.0-1.0)
+    # Warn when quota reaches this percentage
+    warning_threshold: 0.8  # 80%
+
+    # Automatic reset times (UTC)
+    reset:
+      daily: "00:00"    # Midnight UTC
+      monthly: 1        # 1st day of month
+
+  # ============================================================================
+  # NOTIFICATIONS
+  # ============================================================================
+
+  notifications:
+    # Enable user notifications
+    enabled: true
+
+    # Throttle duplicate notifications (seconds)
+    # Prevents spam from repeated failures
+    throttle_seconds: 300  # 5 minutes
+
+    # Verbose mode (show all notifications)
+    verbose: false
+
+    # Notification types to enable
+    types:
+      provider_switched: true
+      provider_unhealthy: true
+      all_providers_failed: true
+      quota_warning: true
+      quota_exceeded: true
+      cost_limit_warning: true
+      cost_limit_reached: true
+      circuit_breaker: true
+      retry_attempt: false  # Only in verbose mode
+
+  # ============================================================================
+  # ANALYTICS
+  # ============================================================================
+
+  analytics:
+    # Enable failover analytics tracking
+    enabled: true
+
+    # Storage path for analytics data
+    storage_path: ~/.aider/failover_analytics.json
+
+    # Automatically clean old data (days)
+    cleanup_after_days: 30
+
+    # Generate daily reports
+    daily_reports: true
+
+    # Track these metrics
+    metrics:
+      - failover_frequency
+      - success_rate
+      - response_time
+      - cost_impact
+      - circuit_breaker_trips
+
+  # ============================================================================
+  # PROVIDER PRIORITIES
+  # ============================================================================
+
+  priorities:
+    # Priority order (lower number = higher priority)
+    # Used in "priority" strategy mode
+    ollama: 1      # Try local first
+    anthropic: 2   # Then high-quality cloud
+    openai: 3      # Then alternative cloud
+
+  # ============================================================================
+  # ERROR HANDLING
+  # ============================================================================
+
+  error_handling:
+    # Error types that should trigger failover
+    failover_on:
+      - network
+      - timeout
+      - rate_limit
+      - quota_exceeded
+      - model_not_found
+
+    # Error types that should NOT trigger failover
+    no_failover_on:
+      - authentication  # Fix config instead
+      - invalid_request # Fix request instead
+
+    # Special handling for rate limits
+    rate_limit:
+      backoff_multiplier: 2.0  # Extra backoff for rate limits
+      respect_retry_after: true  # Honor Retry-After header
+
+  # ============================================================================
+  # ADVANCED SETTINGS
+  # ============================================================================
+
+  advanced:
+    # Enable multi-key support for providers
+    multi_key_rotation: false
+
+    # Prefer local providers for small requests
+    local_first_threshold_tokens: 1000
+
+    # Automatically disable consistently failing providers
+    auto_disable_threshold: 10  # Failures in 1 hour
+
+    # Re-enable disabled providers after (seconds)
+    auto_reenable_after: 3600  # 1 hour
+
+    # Load balancing for multiple instances
+    load_balancing: false
+
+    # Sticky sessions (use same provider for conversation)
+    sticky_sessions: true

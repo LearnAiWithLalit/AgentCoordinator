@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=AI Assistant
+Comment=Local multi-provider AI coding assistant
+Exec="/media/lalit/HIKVISION1/Local Codeing Agent/ai-assistant/launch-gui.sh"
+Path=/media/lalit/HIKVISION1/Local Codeing Agent/ai-assistant
+Terminal=false
+Categories=Development;

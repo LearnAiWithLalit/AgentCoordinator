@@ -1,0 +1,64 @@
+version: '3.8'
+
+services:
+  ai-assistant:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ai-assistant:latest
+    container_name: ai-assistant
+
+    # Environment variables (use .env file or set directly)
+    environment:
+      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - OLLAMA_ENDPOINT=${OLLAMA_ENDPOINT:-http://host.docker.internal:11434}
+
+    # Volumes for persistent storage
+    volumes:
+      - ./storage:/app/storage
+      - ./config:/app/config
+      - ~/.config/ai-assistant:/home/aiuser/.config/ai-assistant
+      - ~/.local/share/ai-assistant:/home/aiuser/.local/share/ai-assistant
+
+    # Interactive terminal
+    stdin_open: true
+    tty: true
+
+    # Network configuration
+    network_mode: bridge
+
+    # Resource limits (adjust as needed)
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+        reservations:
+          cpus: '1'
+          memory: 1G
+
+    # Restart policy
+    restart: unless-stopped
+
+  # Optional: Run Ollama in Docker (alternative to host installation)
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    restart: unless-stopped
+    # Uncomment for GPU support
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: 1
+    #           capabilities: [gpu]
+
+volumes:
+  ollama_data:

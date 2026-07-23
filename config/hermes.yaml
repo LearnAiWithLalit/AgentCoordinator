@@ -1,0 +1,41 @@
+hermes:
+  # ============================================================
+  # Hermes Model Configuration
+  # Hermes 3 running via Ollama (local provider)
+  # ============================================================
+
+  model: hermes-3-llama-3.1-8b
+  provider: ollama
+
+  # Generation parameters
+  temperature: 0.7
+  max_tokens: 2048
+  top_p: 0.95
+  repeat_penalty: 1.1
+
+  # Hermes-specific system prompt
+  system_prompt: |
+    You are Hermes, an advanced AI assistant built on the Hermes 3 architecture.
+    You are running locally via Ollama.
+    You excel at structured reasoning, function calling, and technical problem-solving.
+    Be direct, precise, and helpful.
+
+  # Tool / function calling
+  tools_enabled: true
+  tool_choice: auto          # auto | none | required
+
+  # Provider connection
+  endpoint: http://localhost:11434
+  timeout: 120
+
+  # Fallback when model is unavailable
+  fallback:
+    # Try pulling the model automatically if not present
+    auto_pull: false
+    # Model to use if hermes is unavailable
+    fallback_model: llama3.1
+    fallback_provider: ollama
+    # If all Ollama models unavailable, fall back to cloud
+    cloud_fallback: true
+    cloud_provider: anthropic
+    cloud_model: claude-3-haiku-20240307
