@@ -56,6 +56,21 @@ class OpenAIConfig(ProviderConfig):
     priority: int = 3  # Third priority
 
 
+class OmnirouteConfig(ProviderConfig):
+    """Connection settings for an OpenAI-compatible OmniRoute gateway."""
+
+    name: str = "omniroute"
+    enabled: bool = False
+    endpoint: str = "http://localhost:3000/v1"
+    default_model: str = "auto/claude"
+    auth_scheme: str = "x-api-key"
+    credential_kind: str = "static_api_key"
+    custom_headers: Dict[str, str] = Field(default_factory=dict)
+    model_discovery: bool = True
+    model_list: List[str] = Field(default_factory=lambda: ["auto/claude"])
+    priority: int = 2
+
+
 class FailoverConfig(BaseModel):
     """Failover configuration."""
 
@@ -124,6 +139,7 @@ class Settings(BaseModel):
     ollama: OllamaConfig = Field(default_factory=OllamaConfig)
     anthropic: AnthropicConfig = Field(default_factory=AnthropicConfig)
     openai: OpenAIConfig = Field(default_factory=OpenAIConfig)
+    omniroute: OmnirouteConfig = Field(default_factory=OmnirouteConfig)
     failover: FailoverConfig = Field(default_factory=FailoverConfig)
     cost: CostConfig = Field(default_factory=CostConfig)
     agents: Optional[Dict[str, AgentConfig]] = Field(

@@ -4,6 +4,7 @@ from ..config.manager import ConfigManager
 from ..config.settings import Settings
 from .anthropic import AnthropicProvider
 from .ollama import OllamaProvider
+from .omniroute import OmnirouteProvider
 from .openai import OpenAIProvider
 from .router import ProviderRouter, RoutingMode
 
@@ -47,6 +48,19 @@ def build_provider_router(config: ConfigManager) -> ProviderRouter:
                 {
                     "api_key": settings.openai.api_key,
                     "default_model": settings.openai.default_model,
+                }
+            )
+        )
+
+    if settings.omniroute.enabled and _has_configured_key(settings.omniroute.api_key):
+        providers.append(
+            OmnirouteProvider(
+                {
+                    "api_key": settings.omniroute.api_key,
+                    "endpoint": settings.omniroute.endpoint,
+                    "default_model": settings.omniroute.default_model,
+                    "auth_scheme": settings.omniroute.auth_scheme,
+                    "custom_headers": settings.omniroute.custom_headers,
                 }
             )
         )

@@ -1,6 +1,7 @@
 """Native desktop application for AI Assistant."""
 
 import asyncio
+import json
 import queue
 import threading
 import tkinter as tk
@@ -103,6 +104,7 @@ class AssistantApp(tk.Tk):
         ttk.Label(sidebar, text="Your local coding workspace", style="Muted.TLabel").pack(anchor=tk.W, pady=(3, 26))
         ttk.Button(sidebar, text="+  New chat", command=self._new_chat).pack(fill=tk.X)
         ttk.Button(sidebar, text="Settings", command=self._open_settings).pack(fill=tk.X, pady=(9, 0))
+        ttk.Button(sidebar, text="Gateway connection", command=self._open_gateway_settings).pack(fill=tk.X, pady=(9, 0))
 
         ttk.Label(sidebar, text="AGENT", style="Muted.TLabel").pack(anchor=tk.W, pady=(26, 6))
         agent_select = ttk.Combobox(
@@ -273,6 +275,81 @@ class AssistantApp(tk.Tk):
         )
         frame.columnconfigure(1, weight=1)
         load_provider()
+
+    def _open_gateway_settings(self) -> None:
+        """Configure, test, and discover models from an OmniRoute gateway."""
+        window = tk.Toplevel(self)
+        window.title("OmniRoute Gateway Connection")
+        window.transient(self)
+        window.grab_set()
+        window.configure(bg=BACKGROUND)
+        frame = ttk.Frame(window, padding=24)
+        frame.pack(fill=tk.BOTH, expand=True)
+        gateway = load_config().omniroute
+        url_var = tk.StringVar(value=gateway.endpoint)
+        key_var = tk.StringVar(value="" if not gateway.api_key or gateway.api_key.startswith("${") else gateway.api_key)
+        scheme_var = tk.StringVar(value=gateway.auth_scheme)
+        discover_var = tk.BooleanVar(value=gateway.model_discovery)
+        enabled_var = tk.BooleanVar(value=gateway.enabled)
+        status_var = tk.StringVar(value="Enter your gateway details, then test the connection.")
+        ttk.Label(frame, text="Gateway credentials", font=("Sans", 16, "bold")).grid(row=0, column=0, columnspan=2, sticky=tk.W)
+        fields = (("Gateway base URL", url_var, False), ("Gateway API key", key_var, True))
+        for row, (label, variable, secret) in enumerate(fields, start=1):
+            ttk.Label(frame, text=label).grid(row=row, column=0, sticky=tk.W, pady=6)
+            ttk.Entry(frame, textvariable=variable, show="•" if secret else "", width=48).grid(row=row, column=1, sticky=tk.EW, pady=6)
+        ttk.Label(frame, text="Gateway auth scheme").grid(row=3, column=0, sticky=tk.W, pady=6)
+        ttk.Combobox(frame, textvariable=scheme_var, state="readonly", values=("x-api-key", "bearer"), width=45).grid(row=3, column=1, sticky=tk.EW, pady=6)
+        ttk.Label(frame, text="Custom inference headers (JSON)").grid(row=4, column=0, sticky=tk.NW, pady=6)
+        headers = tk.Text(frame, height=4, width=48, bg=SURFACE, fg=TEXT, insertbackground=TEXT)
+        headers.insert("1.0", json.dumps(gateway.custom_headers, indent=2))
+        headers.grid(row=4, column=1, sticky=tk.EW, pady=6)
+        ttk.Checkbutton(frame, text="Enable OmniRoute gateway", variable=enabled_var).grid(row=5, column=1, sticky=tk.W)
+        ttk.Checkbutton(frame, text="Discover models from /models", variable=discover_var).grid(row=6, column=1, sticky=tk.W)
+        ttk.Label(frame, text="Model list (one ID per line; first is default)").grid(row=7, column=0, sticky=tk.NW, pady=6)
+        models = tk.Text(frame, height=7, width=48, bg=SURFACE, fg=TEXT, insertbackground=TEXT)
+        models.insert("1.0", "\n".join(gateway.model_list))
+        models.grid(row=7, column=1, sticky=tk.EW, pady=6)
+
+        def values() -> dict[str, object]:
+            try:
+                custom_headers = json.loads(headers.get("1.0", tk.END).strip() or "{}")
+                if not isinstance(custom_headers, dict):
+                    raise ValueError("Headers must be a JSON object")
+            except (json.JSONDecodeError, ValueError) as error:
+                raise ValueError(f"Custom headers are invalid: {error}") from error
+            model_list = [item.strip() for item in models.get("1.0", tk.END).splitlines() if item.strip()]
+            return {"enabled": enabled_var.get(), "endpoint": url_var.get().strip(), "api_key": key_var.get().strip(), "auth_scheme": scheme_var.get(), "custom_headers": custom_headers, "model_discovery": discover_var.get(), "model_list": model_list, "default_model": model_list[0] if model_list else "auto/claude"}
+
+        def save() -> None:
+            try:
+                save_user_config({"omniroute": values()})
+            except ValueError as error:
+                messagebox.showerror("Invalid gateway settings", str(error))
+                return
+            self.backend.reset(); self._refresh_configuration_status(); window.destroy()
+
+        def test() -> None:
+            try:
+                config = values()
+            except ValueError as error:
+                messagebox.showerror("Invalid gateway settings", str(error)); return
+            async def discover() -> list[str]:
+                from ..providers.omniroute import OmnirouteProvider
+                provider = OmnirouteProvider(config)
+                return [model.id for model in await provider.get_available_models(True)]
+            def worker() -> None:
+                try:
+                    found = asyncio.run(discover())
+                    self.after(0, lambda: (models.delete("1.0", tk.END), models.insert("1.0", "\n".join(found)), status_var.set(f"Connected. Found {len(found)} models.")))
+                except Exception as error:
+                    self.after(0, lambda: status_var.set(f"Connection failed: {error}"))
+            threading.Thread(target=worker, daemon=True).start()
+            status_var.set("Testing gateway and discovering models…")
+
+        ttk.Label(frame, textvariable=status_var, style="Muted.TLabel", wraplength=480).grid(row=8, column=0, columnspan=2, sticky=tk.W, pady=(12, 0))
+        ttk.Button(frame, text="Test & discover models", command=test).grid(row=9, column=0, pady=(18, 0), sticky=tk.W)
+        ttk.Button(frame, text="Save gateway", style="Accent.TButton", command=save).grid(row=9, column=1, pady=(18, 0), sticky=tk.E)
+        frame.columnconfigure(1, weight=1)
 
     def _choose_workspace(self) -> None:
         selected = filedialog.askdirectory(initialdir=self.backend.workspace)

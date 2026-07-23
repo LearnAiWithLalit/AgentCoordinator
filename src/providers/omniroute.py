@@ -78,6 +78,9 @@ class OmnirouteProvider(BaseProvider):
             raise ValueError("Omniroute API key is required")
 
         self.default_model = config.get("default_model", "anthropic/claude-3.5-sonnet")
+        self.base_url = config.get("endpoint", self.BASE_URL).rstrip("/")
+        self.auth_scheme = config.get("auth_scheme", "bearer")
+        self.custom_headers = config.get("custom_headers", {})
         self.site_url = config.get("site_url", "https://github.com/your-app")
         self.site_name = config.get("site_name", "AI Assistant")
         self.max_tokens_default = config.get("max_tokens", 4096)
@@ -89,12 +92,17 @@ class OmnirouteProvider(BaseProvider):
 
     def _get_headers(self) -> dict:
         """Get headers for Omniroute API requests."""
-        return {
-            "Authorization": f"Bearer {self.api_key}",
+        headers = {
             "HTTP-Referer": self.site_url,
             "X-Title": self.site_name,
             "Content-Type": "application/json",
         }
+        if self.auth_scheme == "x-api-key":
+            headers["x-api-key"] = self.api_key
+        else:
+            headers["Authorization"] = f"Bearer {self.api_key}"
+        headers.update(self.custom_headers)
+        return headers
 
     async def get_available_models(self, force_refresh: bool = False) -> List[ModelInfo]:
         """Fetch list of available models from Omniroute.
@@ -115,7 +123,7 @@ class OmnirouteProvider(BaseProvider):
         try:
             async with aiohttp.ClientSession() as session:
                 async with session.get(
-                    f"{self.BASE_URL}/models",
+                    f"{self.base_url}/models",
                     headers=self._get_headers(),
                 ) as response:
                     if response.status != 200:
@@ -215,7 +223,7 @@ class OmnirouteProvider(BaseProvider):
         try:
             async with aiohttp.ClientSession() as session:
                 async with session.post(
-                    f"{self.BASE_URL}/chat/completions",
+                    f"{self.base_url}/chat/completions",
                     headers=self._get_headers(),
                     json=request_body,
                 ) as response:
