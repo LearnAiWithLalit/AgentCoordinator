@@ -69,6 +69,7 @@ class OmnirouteConfig(ProviderConfig):
     model_discovery: bool = True
     model_list: List[str] = Field(default_factory=lambda: ["auto/claude"])
     combos: List[Dict[str, str]] = Field(default_factory=list)
+    agent_combos: Dict[str, str] = Field(default_factory=dict)
     priority: int = 2
 
 

@@ -113,6 +113,7 @@ class AssistantApp(tk.Tk):
         ttk.Button(sidebar, text="Settings", command=self._open_settings).pack(fill=tk.X, pady=(9, 0))
         ttk.Button(sidebar, text="Gateway connection", command=self._open_gateway_settings).pack(fill=tk.X, pady=(9, 0))
         ttk.Button(sidebar, text="My Combos", command=self._open_combos).pack(fill=tk.X, pady=(9, 0))
+        ttk.Button(sidebar, text="Agent assignments", command=self._open_agent_assignments).pack(fill=tk.X, pady=(9, 0))
 
         ttk.Label(sidebar, text="AGENT", style="Muted.TLabel").pack(anchor=tk.W, pady=(26, 6))
         agent_select = ttk.Combobox(
@@ -162,6 +163,7 @@ class AssistantApp(tk.Tk):
         self.send_button.pack(side=tk.LEFT, padx=(12, 0), fill=tk.Y)
         self._refresh_configuration_status()
         self._refresh_combos()
+        self.agent_var.trace_add("write", lambda *_args: self._select_agent_combo())
 
     def _refresh_combos(self) -> None:
         combos = load_config().omniroute.combos
@@ -169,6 +171,16 @@ class AssistantApp(tk.Tk):
         self.combo_select["values"] = values
         if values and self.combo_var.get() not in values:
             self.combo_var.set(values[0])
+        self._select_agent_combo()
+
+    def _select_agent_combo(self) -> None:
+        combo_id = load_config().omniroute.agent_combos.get(self.agent_var.get())
+        if not combo_id:
+            return
+        for value in self.combo_select["values"]:
+            if value.endswith(f" — {combo_id}"):
+                self.combo_var.set(value)
+                return
 
     def _selected_combo_id(self) -> str:
         return self.combo_var.get().rsplit(" — ", 1)[-1] if " — " in self.combo_var.get() else ""
@@ -362,7 +374,7 @@ class AssistantApp(tk.Tk):
             def worker() -> None:
                 try:
                     found = asyncio.run(discover())
-                    self.after(0, lambda: (models.delete("1.0", tk.END), models.insert("1.0", "\n".join(found)), status_var.set(f"Connected. Found {len(found)} models.")))
+                    self.after(0, lambda: status_var.set(f"Connected. Gateway advertises {len(found)} models. Add only your combos in My Combos."))
                 except Exception as error:
                     self.after(0, lambda: status_var.set(f"Connection failed: {error}"))
             threading.Thread(target=worker, daemon=True).start()
@@ -423,6 +435,36 @@ class AssistantApp(tk.Tk):
             save_user_config({"omniroute": {"combos": saved, "model_list": ids, "default_model": ids[0]}})
             self.backend.reset(); self._refresh_combos(); self._refresh_configuration_status(); window.destroy()
         ttk.Button(actions, text="Save combos", style="Accent.TButton", command=save).pack(side=tk.RIGHT)
+
+    def _open_agent_assignments(self) -> None:
+        """Assign a saved OmniRoute combo to each built-in agent."""
+        combos = load_config().omniroute.combos
+        if not combos:
+            messagebox.showinfo("Add combos first", "Open My Combos and save at least one combo before assigning agents.")
+            return
+        window = tk.Toplevel(self)
+        window.title("Agent Combo Assignments")
+        window.transient(self)
+        window.grab_set()
+        window.configure(bg=BACKGROUND)
+        frame = ttk.Frame(window, padding=24)
+        frame.pack(fill=tk.BOTH, expand=True)
+        ttk.Label(frame, text="Agent Assignments", font=("Sans", 16, "bold")).grid(row=0, column=0, columnspan=2, sticky=tk.W)
+        ttk.Label(frame, text="Each agent automatically uses its selected OmniRoute combo.", style="Muted.TLabel").grid(row=1, column=0, columnspan=2, sticky=tk.W, pady=(4, 16))
+        values = [f"{combo['name']} — {combo['id']}" for combo in combos]
+        assignments = load_config().omniroute.agent_combos
+        variables: dict[str, tk.StringVar] = {}
+        for row, agent in enumerate(("code", "chat", "browser", "memory"), start=2):
+            ttk.Label(frame, text=f"{agent.title()} agent").grid(row=row, column=0, sticky=tk.W, pady=6)
+            selected = next((value for value in values if value.endswith(f" — {assignments.get(agent, '')}")), values[0])
+            variable = tk.StringVar(value=selected); variables[agent] = variable
+            ttk.Combobox(frame, textvariable=variable, values=values, state="readonly", width=35).grid(row=row, column=1, sticky=tk.EW, pady=6)
+        def save() -> None:
+            mapping = {agent: variable.get().rsplit(" — ", 1)[-1] for agent, variable in variables.items()}
+            save_user_config({"omniroute": {"agent_combos": mapping}})
+            self._select_agent_combo(); self.backend.reset(); window.destroy()
+        ttk.Button(frame, text="Save assignments", style="Accent.TButton", command=save).grid(row=6, column=1, sticky=tk.E, pady=(16, 0))
+        frame.columnconfigure(1, weight=1)
 
     def _new_chat(self) -> None:
         self.backend.reset()
