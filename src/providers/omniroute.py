@@ -78,6 +78,9 @@ class OmnirouteProvider(BaseProvider):
             raise ValueError("Omniroute API key is required")
 
         self.default_model = config.get("default_model", "anthropic/claude-3.5-sonnet")
+        self.model_list = config.get("model_list", [self.default_model])
+        if not self.model_list:
+            self.model_list = [self.default_model]
         self.base_url = config.get("endpoint", self.BASE_URL).rstrip("/")
         self.auth_scheme = config.get("auth_scheme", "bearer")
         self.custom_headers = config.get("custom_headers", {})
@@ -183,6 +186,23 @@ class OmnirouteProvider(BaseProvider):
         return {"input": 0.0, "output": 0.0}
 
     async def chat(
+        self,
+        messages: list[dict[str, str]],
+        model: Optional[str] = None,
+        **kwargs: Any,
+    ) -> ProviderResponse:
+        """Send a request, trying configured models in priority order."""
+        candidates = [model] if model else self.model_list
+        last_error: Optional[ProviderError] = None
+        for candidate in candidates:
+            try:
+                return await self._chat_once(messages, candidate, **kwargs)
+            except ProviderError as error:
+                last_error = error
+                continue
+        raise last_error or ProviderError("No OmniRoute models are configured")
+
+    async def _chat_once(
         self,
         messages: list[dict[str, str]],
         model: Optional[str] = None,

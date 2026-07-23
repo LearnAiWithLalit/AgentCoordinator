@@ -61,6 +61,7 @@ def build_provider_router(config: ConfigManager) -> ProviderRouter:
                     "default_model": settings.omniroute.default_model,
                     "auth_scheme": settings.omniroute.auth_scheme,
                     "custom_headers": settings.omniroute.custom_headers,
+                    "model_list": settings.omniroute.model_list,
                 }
             )
         )
