@@ -1,6 +1,7 @@
 """Omniroute unified API provider with multi-model support."""
 
 import asyncio
+import json
 from typing import Any, AsyncIterator, Dict, List, Optional
 from datetime import datetime, timedelta
 import aiohttp
@@ -136,7 +137,30 @@ class OmnirouteProvider(BaseProvider):
                             retryable=True,
                         )
 
-                    data = await response.json()
+                    raw_response = await response.text()
+                    if response.content_type == "text/event-stream":
+                        events = []
+                        for line in raw_response.splitlines():
+                            if not line.startswith("data:"):
+                                continue
+                            payload = line.removeprefix("data:").strip()
+                            if payload and payload != "[DONE]":
+                                events.append(json.loads(payload))
+                        if not events:
+                            raise ProviderError(
+                                "OmniRoute returned an empty streaming response",
+                                error_type=ProviderErrorType.INVALID_REQUEST,
+                                retryable=False,
+                            )
+                        data = events[-1]
+                        text = "".join(
+                            event.get("choices", [{}])[0].get("delta", {}).get("content", "")
+                            for event in events
+                        )
+                        if text:
+                            data.setdefault("choices", [{}])[0]["message"] = {"content": text}
+                    else:
+                        data = json.loads(raw_response)
                     models = [ModelInfo(model) for model in data.get("data", [])]
 
                     # Update cache
@@ -274,7 +298,29 @@ class OmnirouteProvider(BaseProvider):
                             retryable=retryable,
                         )
 
-                    data = await response.json()
+                    raw_response = await response.text()
+                    if response.content_type == "text/event-stream":
+                        events = [
+                            json.loads(line.removeprefix("data:").strip())
+                            for line in raw_response.splitlines()
+                            if line.startswith("data:")
+                            and line.removeprefix("data:").strip() not in ("", "[DONE]")
+                        ]
+                        if not events:
+                            raise ProviderError(
+                                "OmniRoute returned an empty streaming response",
+                                error_type=ProviderErrorType.INVALID_REQUEST,
+                                retryable=False,
+                            )
+                        data = events[-1]
+                        content = "".join(
+                            event.get("choices", [{}])[0].get("delta", {}).get("content", "")
+                            for event in events
+                        )
+                        if content:
+                            data["choices"][0]["message"] = {"content": content}
+                    else:
+                        data = json.loads(raw_response)
 
                     # Extract response
                     if not data.get("choices"):
