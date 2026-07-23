@@ -5,11 +5,12 @@ import queue
 import threading
 import tkinter as tk
 from pathlib import Path
-from tkinter import filedialog, ttk
+from tkinter import filedialog, messagebox, ttk
 from typing import Optional
 
 from ..agents.coordinator import AgentCoordinator
 from ..config.manager import ConfigManager
+from ..config.settings import load_config, save_user_config
 from ..providers.factory import build_provider_router
 
 
@@ -73,6 +74,7 @@ class AssistantApp(tk.Tk):
         self.workspace_var = tk.StringVar(value=str(self.backend.workspace))
         self.agent_var = tk.StringVar(value="code")
         self.status_var = tk.StringVar(value="Ready")
+        self.model_status_var = tk.StringVar()
 
         self._configure_style()
         self._build_layout()
@@ -100,6 +102,7 @@ class AssistantApp(tk.Tk):
         ttk.Label(sidebar, text="AI Assistant", style="Title.TLabel").pack(anchor=tk.W)
         ttk.Label(sidebar, text="Your local coding workspace", style="Muted.TLabel").pack(anchor=tk.W, pady=(3, 26))
         ttk.Button(sidebar, text="+  New chat", command=self._new_chat).pack(fill=tk.X)
+        ttk.Button(sidebar, text="Settings", command=self._open_settings).pack(fill=tk.X, pady=(9, 0))
 
         ttk.Label(sidebar, text="AGENT", style="Muted.TLabel").pack(anchor=tk.W, pady=(26, 6))
         agent_select = ttk.Combobox(
@@ -115,6 +118,8 @@ class AssistantApp(tk.Tk):
         )
         folder_label.pack(fill=tk.X)
         ttk.Button(sidebar, text="Choose folder", command=self._choose_workspace).pack(fill=tk.X, pady=(9, 0))
+        ttk.Label(sidebar, text="ACTIVE CONFIGURATION", style="Muted.TLabel").pack(anchor=tk.W, pady=(24, 6))
+        ttk.Label(sidebar, textvariable=self.model_status_var, style="Muted.TLabel", wraplength=210).pack(anchor=tk.W)
         ttk.Label(sidebar, textvariable=self.status_var, style="Muted.TLabel", wraplength=210).pack(side=tk.BOTTOM, anchor=tk.W)
 
         main = ttk.Frame(self, padding=(28, 24, 28, 24))
@@ -142,6 +147,132 @@ class AssistantApp(tk.Tk):
         self.input.bind("<Control-Return>", self._send_event)
         self.send_button = ttk.Button(composer, text="Send", style="Accent.TButton", command=self._send)
         self.send_button.pack(side=tk.LEFT, padx=(12, 0), fill=tk.Y)
+        self._refresh_configuration_status()
+
+    def _refresh_configuration_status(self) -> None:
+        """Show the configured routing mode and first eligible provider."""
+        settings = load_config()
+        providers = [settings.ollama, settings.anthropic, settings.openai]
+        if settings.failover.mode == "local_only":
+            providers = [settings.ollama]
+        elif settings.failover.mode == "cloud_only":
+            providers = [settings.anthropic, settings.openai]
+
+        selected = next(
+            (
+                provider
+                for provider in providers
+                if provider.enabled
+                and (provider.name == "ollama" or (provider.api_key and not provider.api_key.startswith("${")))
+            ),
+            None,
+        )
+        if selected is None:
+            summary = "No configured provider\nOpen Settings to add an API key or enable Ollama."
+        else:
+            summary = (
+                f"Mode: {settings.failover.mode}\n"
+                f"Preferred: {selected.name.title()}\n"
+                f"Model: {selected.default_model}"
+            )
+        self.model_status_var.set(summary)
+
+    def _open_settings(self) -> None:
+        """Open settings for supported providers and model routing."""
+        settings_window = tk.Toplevel(self)
+        settings_window.title("AI Assistant Settings")
+        settings_window.transient(self)
+        settings_window.grab_set()
+        settings_window.configure(bg=BACKGROUND)
+        settings_window.resizable(False, False)
+
+        frame = ttk.Frame(settings_window, padding=24)
+        frame.pack(fill=tk.BOTH, expand=True)
+        ttk.Label(frame, text="Providers and Models", font=("Sans", 16, "bold")).grid(
+            row=0, column=0, columnspan=2, sticky=tk.W
+        )
+        ttk.Label(
+            frame,
+            text="Keys are saved only on this computer in ~/.ai-assistant/config.yaml.",
+            style="Muted.TLabel",
+        ).grid(row=1, column=0, columnspan=2, sticky=tk.W, pady=(4, 20))
+
+        provider_var = tk.StringVar(value="ollama")
+        mode_var = tk.StringVar(value=load_config().failover.mode)
+        enabled_var = tk.BooleanVar()
+        model_var = tk.StringVar()
+        key_var = tk.StringVar()
+        endpoint_var = tk.StringVar()
+
+        ttk.Label(frame, text="Routing mode").grid(row=2, column=0, sticky=tk.W, pady=5)
+        ttk.Combobox(
+            frame,
+            textvariable=mode_var,
+            state="readonly",
+            values=("auto", "local_only", "cloud_only", "hybrid_balanced", "hybrid_cost_optimized"),
+            width=30,
+        ).grid(row=2, column=1, sticky=tk.EW, pady=5)
+        ttk.Label(frame, text="Provider").grid(row=3, column=0, sticky=tk.W, pady=5)
+        provider_select = ttk.Combobox(
+            frame, textvariable=provider_var, state="readonly", values=("ollama", "anthropic", "openai"), width=30
+        )
+        provider_select.grid(row=3, column=1, sticky=tk.EW, pady=5)
+        ttk.Checkbutton(frame, text="Enable this provider", variable=enabled_var).grid(
+            row=4, column=1, sticky=tk.W, pady=5
+        )
+        ttk.Label(frame, text="Model").grid(row=5, column=0, sticky=tk.W, pady=5)
+        ttk.Entry(frame, textvariable=model_var, width=33).grid(row=5, column=1, sticky=tk.EW, pady=5)
+        endpoint_label = ttk.Label(frame, text="Ollama endpoint")
+        endpoint_entry = ttk.Entry(frame, textvariable=endpoint_var, width=33)
+        key_label = ttk.Label(frame, text="API key")
+        key_entry = ttk.Entry(frame, textvariable=key_var, show="•", width=33)
+
+        def load_provider(*_args: object) -> None:
+            current = load_config()
+            provider = getattr(current, provider_var.get())
+            enabled_var.set(provider.enabled)
+            model_var.set(provider.default_model or "")
+            endpoint_var.set(provider.endpoint or "")
+            key_var.set("" if not provider.api_key or provider.api_key.startswith("${") else provider.api_key)
+            is_ollama = provider.name == "ollama"
+            if is_ollama:
+                key_label.grid_remove()
+                key_entry.grid_remove()
+                endpoint_label.grid(row=6, column=0, sticky=tk.W, pady=5)
+                endpoint_entry.grid(row=6, column=1, sticky=tk.EW, pady=5)
+            else:
+                endpoint_label.grid_remove()
+                endpoint_entry.grid_remove()
+                key_label.grid(row=6, column=0, sticky=tk.W, pady=5)
+                key_entry.grid(row=6, column=1, sticky=tk.EW, pady=5)
+
+        def save_settings() -> None:
+            provider_name = provider_var.get()
+            provider_values: dict[str, object] = {
+                "enabled": enabled_var.get(),
+                "default_model": model_var.get().strip(),
+            }
+            if provider_name == "ollama":
+                provider_values["endpoint"] = endpoint_var.get().strip()
+            elif key_var.get().strip():
+                provider_values["api_key"] = key_var.get().strip()
+
+            save_user_config(
+                {"failover": {"mode": mode_var.get()}, provider_name: provider_values}
+            )
+            self.backend.reset()
+            self._refresh_configuration_status()
+            self.status_var.set("Settings saved. New requests use the updated configuration.")
+            settings_window.destroy()
+            messagebox.showinfo("Settings saved", "Your provider and model settings are ready to use.")
+
+        provider_select.bind("<<ComboboxSelected>>", load_provider)
+        ttk.Button(frame, text="Cancel", command=settings_window.destroy).grid(row=7, column=0, pady=(22, 0), sticky=tk.W)
+        ttk.Button(frame, text="Save settings", style="Accent.TButton", command=save_settings).grid(
+            row=7, column=1, pady=(22, 0), sticky=tk.E
+        )
+        frame.columnconfigure(1, weight=1)
+        load_provider()
 
     def _choose_workspace(self) -> None:
         selected = filedialog.askdirectory(initialdir=self.backend.workspace)

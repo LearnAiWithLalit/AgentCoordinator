@@ -2,6 +2,7 @@
 
 from pathlib import Path
 from typing import Any, Optional, Dict, List
+import tempfile
 
 import yaml
 from pydantic import BaseModel, Field
@@ -173,9 +174,12 @@ class ConfigLoader:
         if project_config:
             config_data = self._deep_merge(config_data, project_config)
 
-        # 3. Load user config
-        user_config_path = Path.home() / ".aider" / "config.yaml"
+        # 3. Load user config. Keep the legacy location as a fallback for
+        # existing CLI users, while the desktop app uses its own directory.
+        user_config_path = Path.home() / ".ai-assistant" / "config.yaml"
         user_config = self._load_yaml(user_config_path)
+        if user_config is None:
+            user_config = self._load_yaml(Path.home() / ".aider" / "config.yaml")
         if user_config:
             config_data = self._deep_merge(config_data, user_config)
 
@@ -314,3 +318,21 @@ def load_config(config_dir: Optional[Path] = None) -> Settings:
     """
     loader = ConfigLoader(config_dir)
     return loader.load()
+
+
+def save_user_config(overrides: dict[str, Any]) -> Path:
+    """Merge desktop preferences into the local user configuration file."""
+    config_path = Path.home() / ".ai-assistant" / "config.yaml"
+    config_path.parent.mkdir(parents=True, exist_ok=True)
+
+    existing = ConfigLoader()._load_yaml(config_path) or {}
+    merged = ConfigLoader()._deep_merge(existing, overrides)
+
+    with tempfile.NamedTemporaryFile(
+        "w", encoding="utf-8", dir=config_path.parent, delete=False
+    ) as temporary_file:
+        yaml.safe_dump(merged, temporary_file, default_flow_style=False, sort_keys=False)
+        temporary_path = Path(temporary_file.name)
+
+    temporary_path.replace(config_path)
+    return config_path

@@ -8,6 +8,11 @@ from .openai import OpenAIProvider
 from .router import ProviderRouter, RoutingMode
 
 
+def _has_configured_key(api_key: str | None) -> bool:
+    """Return whether an API key is a real value rather than an env placeholder."""
+    return bool(api_key and not api_key.startswith("${"))
+
+
 def build_provider_router(config: ConfigManager) -> ProviderRouter:
     """Create a provider router from the active configuration."""
     if not config.settings:
@@ -26,7 +31,7 @@ def build_provider_router(config: ConfigManager) -> ProviderRouter:
             )
         )
 
-    if settings.anthropic.enabled and settings.anthropic.api_key:
+    if settings.anthropic.enabled and _has_configured_key(settings.anthropic.api_key):
         providers.append(
             AnthropicProvider(
                 {
@@ -36,7 +41,7 @@ def build_provider_router(config: ConfigManager) -> ProviderRouter:
             )
         )
 
-    if settings.openai.enabled and settings.openai.api_key:
+    if settings.openai.enabled and _has_configured_key(settings.openai.api_key):
         providers.append(
             OpenAIProvider(
                 {
