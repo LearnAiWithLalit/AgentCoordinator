@@ -68,6 +68,7 @@ class OmnirouteConfig(ProviderConfig):
     custom_headers: Dict[str, str] = Field(default_factory=dict)
     model_discovery: bool = True
     model_list: List[str] = Field(default_factory=lambda: ["auto/claude"])
+    combos: List[Dict[str, str]] = Field(default_factory=list)
     priority: int = 2
 
 

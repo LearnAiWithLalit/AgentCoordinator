@@ -33,7 +33,7 @@ class AssistantBackend:
         self.session_id: Optional[str] = None
         self.workspace = Path.cwd()
 
-    async def send(self, message: str, agent: str) -> dict[str, str]:
+    async def send(self, message: str, agent: str, combo_id: str = "") -> dict[str, str]:
         if self.coordinator is None:
             config = ConfigManager()
             provider_router = build_provider_router(config)
@@ -41,6 +41,12 @@ class AssistantBackend:
                 config.settings, provider_router, workspace_dir=self.workspace
             )
             self.session_id = await self.coordinator.start_session()
+
+        if combo_id:
+            for provider in self.coordinator.provider_router.providers:
+                if provider.name == "omniroute":
+                    provider.default_model = combo_id
+                    provider.model_list = [combo_id]
 
         response = await self.coordinator.process_message(
             message, session_id=self.session_id, explicit_agent=agent
@@ -74,6 +80,7 @@ class AssistantApp(tk.Tk):
         self.is_waiting = False
         self.workspace_var = tk.StringVar(value=str(self.backend.workspace))
         self.agent_var = tk.StringVar(value="code")
+        self.combo_var = tk.StringVar()
         self.status_var = tk.StringVar(value="Ready")
         self.model_status_var = tk.StringVar()
 
@@ -105,6 +112,7 @@ class AssistantApp(tk.Tk):
         ttk.Button(sidebar, text="+  New chat", command=self._new_chat).pack(fill=tk.X)
         ttk.Button(sidebar, text="Settings", command=self._open_settings).pack(fill=tk.X, pady=(9, 0))
         ttk.Button(sidebar, text="Gateway connection", command=self._open_gateway_settings).pack(fill=tk.X, pady=(9, 0))
+        ttk.Button(sidebar, text="My Combos", command=self._open_combos).pack(fill=tk.X, pady=(9, 0))
 
         ttk.Label(sidebar, text="AGENT", style="Muted.TLabel").pack(anchor=tk.W, pady=(26, 6))
         agent_select = ttk.Combobox(
@@ -112,6 +120,9 @@ class AssistantApp(tk.Tk):
             values=("code", "chat", "browser", "memory"),
         )
         agent_select.pack(fill=tk.X)
+        ttk.Label(sidebar, text="ACTIVE COMBO", style="Muted.TLabel").pack(anchor=tk.W, pady=(18, 6))
+        self.combo_select = ttk.Combobox(sidebar, textvariable=self.combo_var, state="readonly")
+        self.combo_select.pack(fill=tk.X)
 
         ttk.Label(sidebar, text="PROJECT FOLDER", style="Muted.TLabel").pack(anchor=tk.W, pady=(24, 6))
         folder_label = tk.Label(
@@ -150,6 +161,17 @@ class AssistantApp(tk.Tk):
         self.send_button = ttk.Button(composer, text="Send", style="Accent.TButton", command=self._send)
         self.send_button.pack(side=tk.LEFT, padx=(12, 0), fill=tk.Y)
         self._refresh_configuration_status()
+        self._refresh_combos()
+
+    def _refresh_combos(self) -> None:
+        combos = load_config().omniroute.combos
+        values = [f"{item.get('name', item.get('id', 'Combo'))} — {item.get('id', '')}" for item in combos if item.get("id")]
+        self.combo_select["values"] = values
+        if values and self.combo_var.get() not in values:
+            self.combo_var.set(values[0])
+
+    def _selected_combo_id(self) -> str:
+        return self.combo_var.get().rsplit(" — ", 1)[-1] if " — " in self.combo_var.get() else ""
 
     def _refresh_configuration_status(self) -> None:
         """Show the configured routing mode and first eligible provider."""
@@ -361,6 +383,47 @@ class AssistantApp(tk.Tk):
         self._append("system", f"Project changed to {workspace}. Started a new chat.")
         self.status_var.set("Ready")
 
+    def _open_combos(self) -> None:
+        """Let the user expose only their own OmniRoute combo aliases."""
+        window = tk.Toplevel(self)
+        window.title("My OmniRoute Combos")
+        window.transient(self)
+        window.grab_set()
+        window.configure(bg=BACKGROUND)
+        frame = ttk.Frame(window, padding=24)
+        frame.pack(fill=tk.BOTH, expand=True)
+        ttk.Label(frame, text="My Combos", font=("Sans", 16, "bold")).pack(anchor=tk.W)
+        ttk.Label(frame, text="Add only aliases you created in OmniRoute. Raw models remain hidden.", style="Muted.TLabel").pack(anchor=tk.W, pady=(4, 14))
+        combo_list = tk.Listbox(frame, height=8, bg=SURFACE, fg=TEXT, selectbackground=ACCENT, relief=tk.FLAT)
+        combo_list.pack(fill=tk.BOTH, expand=True)
+        saved = list(load_config().omniroute.combos)
+        def redraw() -> None:
+            combo_list.delete(0, tk.END)
+            for combo in saved:
+                combo_list.insert(tk.END, f"{combo['name']} — {combo['id']}")
+        redraw()
+        form = ttk.Frame(frame); form.pack(fill=tk.X, pady=(12, 0))
+        name_var, id_var = tk.StringVar(), tk.StringVar()
+        ttk.Entry(form, textvariable=name_var, width=20).pack(side=tk.LEFT)
+        ttk.Entry(form, textvariable=id_var, width=34).pack(side=tk.LEFT, padx=8, fill=tk.X, expand=True)
+        def add() -> None:
+            name, combo_id = name_var.get().strip(), id_var.get().strip()
+            if not name or not combo_id:
+                messagebox.showerror("Combo required", "Enter a display name and OmniRoute combo ID."); return
+            saved.append({"name": name, "id": combo_id}); name_var.set(""); id_var.set(""); redraw()
+        def remove() -> None:
+            selected = combo_list.curselection()
+            if selected:
+                saved.pop(selected[0]); redraw()
+        ttk.Button(frame, text="Add combo", command=add).pack(anchor=tk.W, pady=(8, 0))
+        actions = ttk.Frame(frame); actions.pack(fill=tk.X, pady=(16, 0))
+        ttk.Button(actions, text="Remove selected", command=remove).pack(side=tk.LEFT)
+        def save() -> None:
+            ids = [combo["id"] for combo in saved] or ["auto/claude"]
+            save_user_config({"omniroute": {"combos": saved, "model_list": ids, "default_model": ids[0]}})
+            self.backend.reset(); self._refresh_combos(); self._refresh_configuration_status(); window.destroy()
+        ttk.Button(actions, text="Save combos", style="Accent.TButton", command=save).pack(side=tk.RIGHT)
+
     def _new_chat(self) -> None:
         self.backend.reset()
         self._append("system", "Started a new chat.")
@@ -380,11 +443,11 @@ class AssistantApp(tk.Tk):
         self.send_button.configure(state=tk.DISABLED)
         self.status_var.set("Working…")
         agent = self.agent_var.get()
-        threading.Thread(target=self._run_request, args=(message, agent), daemon=True).start()
+        threading.Thread(target=self._run_request, args=(message, agent, self._selected_combo_id()), daemon=True).start()
 
-    def _run_request(self, message: str, agent: str) -> None:
+    def _run_request(self, message: str, agent: str, combo_id: str) -> None:
         try:
-            self.results.put(asyncio.run(self.backend.send(message, agent)))
+            self.results.put(asyncio.run(self.backend.send(message, agent, combo_id)))
         except Exception as error:
             self.results.put({"error": str(error)})
 
