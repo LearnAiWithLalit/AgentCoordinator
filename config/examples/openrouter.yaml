@@ -1,0 +1,337 @@
+# OpenRouter Configuration Example
+
+This example shows how to configure OpenRouter for optimal use with the AI Assistant.
+
+## Basic Configuration
+
+```yaml
+# config/openrouter.yaml
+
+openrouter:
+  # API Configuration
+  enabled: true
+  api_key: ${OPENROUTER_API_KEY}
+  default_model: anthropic/claude-3.5-sonnet
+  site_url: https://github.com/your-project
+  site_name: Your Project Name
+
+  # Limits
+  max_tokens: 4096
+  timeout: 120
+  max_failures: 3
+
+  # Quotas
+  quota:
+    requests_per_day: 2000
+    tokens_per_day: 2000000
+```
+
+## Advanced Configuration with Task-Based Selection
+
+```yaml
+openrouter:
+  enabled: true
+  api_key: ${OPENROUTER_API_KEY}
+
+  # Automatic model selection
+  auto_select: true
+  prefer_cheaper: true
+  max_cost_per_request: 0.10  # Max $0.10 per request
+
+  # Model preferences by task type
+  models:
+    # Code generation tasks
+    code_generation:
+      - anthropic/claude-3.5-sonnet      # Best quality/cost balance
+      - qwen/qwen-2.5-coder-32b          # Fast & cheap alternative
+      - anthropic/claude-opus-4          # Highest quality fallback
+
+    # General chat
+    chat:
+      - openai/gpt-4-turbo
+      - anthropic/claude-3.5-sonnet
+      - qwen/qwen-2.5-72b-instruct
+
+    # Code review
+    code_review:
+      - anthropic/claude-3.5-sonnet
+      - openai/gpt-4-turbo
+      - qwen/qwen-2.5-coder-32b
+
+    # Simple/quick tasks
+    simple_tasks:
+      - qwen/qwen-2.5-7b-instruct        # Ultra cheap
+      - anthropic/claude-3-5-haiku       # Fast
+      - openai/gpt-3.5-turbo
+
+    # Complex reasoning
+    reasoning:
+      - anthropic/claude-opus-4
+      - openai/gpt-4-turbo
+      - anthropic/claude-3.5-sonnet
+
+    # Data analysis
+    data_analysis:
+      - anthropic/claude-opus-4
+      - openai/gpt-4-turbo
+```
+
+## Cost-Optimized Configuration
+
+```yaml
+openrouter:
+  enabled: true
+  api_key: ${OPENROUTER_API_KEY}
+
+  # Aggressive cost optimization
+  auto_select: true
+  prefer_cheaper: true
+  max_cost_per_request: 0.02  # Very low limit
+
+  models:
+    code_generation:
+      - qwen/qwen-2.5-coder-32b          # Primary: excellent & cheap
+      - anthropic/claude-3-5-haiku       # Fallback: fast & cheap
+
+    chat:
+      - qwen/qwen-2.5-7b-instruct        # Ultra cheap
+      - openai/gpt-3.5-turbo
+
+    code_review:
+      - qwen/qwen-2.5-coder-32b
+      - anthropic/claude-3-5-haiku
+
+    simple_tasks:
+      - qwen/qwen-2.5-7b-instruct
+
+# Global cost limits
+cost:
+  enabled: true
+  daily_limit: 5.0      # Only $5 per day
+  monthly_limit: 50.0
+  warning_threshold: 0.8
+```
+
+## Quality-First Configuration
+
+```yaml
+openrouter:
+  enabled: true
+  api_key: ${OPENROUTER_API_KEY}
+
+  # Prioritize quality over cost
+  auto_select: true
+  prefer_cheaper: false
+  max_cost_per_request: 0.50  # Higher limit for quality
+
+  models:
+    code_generation:
+      - anthropic/claude-opus-4          # Best quality
+      - anthropic/claude-3.5-sonnet      # Excellent fallback
+      - openai/gpt-4-turbo
+
+    chat:
+      - openai/gpt-4-turbo
+      - anthropic/claude-opus-4
+      - anthropic/claude-3.5-sonnet
+
+    code_review:
+      - anthropic/claude-opus-4
+      - openai/gpt-4-turbo
+      - anthropic/claude-3.5-sonnet
+
+    simple_tasks:
+      - anthropic/claude-3.5-sonnet      # Still use quality model
+
+    reasoning:
+      - anthropic/claude-opus-4
+      - openai/gpt-4-turbo
+
+# Higher cost limits
+cost:
+  daily_limit: 50.0
+  monthly_limit: 500.0
+```
+
+## Balanced Configuration (Recommended)
+
+```yaml
+openrouter:
+  enabled: true
+  api_key: ${OPENROUTER_API_KEY}
+  default_model: anthropic/claude-3.5-sonnet
+
+  # Balanced approach
+  auto_select: true
+  prefer_cheaper: true
+  max_cost_per_request: 0.10
+
+  models:
+    code_generation:
+      - anthropic/claude-3.5-sonnet      # Best balance
+      - qwen/qwen-2.5-coder-32b          # Cheap alternative
+
+    chat:
+      - anthropic/claude-3.5-sonnet
+      - qwen/qwen-2.5-72b-instruct
+
+    code_review:
+      - anthropic/claude-3.5-sonnet
+      - qwen/qwen-2.5-coder-32b
+
+    simple_tasks:
+      - qwen/qwen-2.5-7b-instruct
+      - anthropic/claude-3-5-haiku
+
+cost:
+  daily_limit: 10.0
+  monthly_limit: 100.0
+  warning_threshold: 0.8
+```
+
+## Environment Variables
+
+Set these environment variables:
+
+```bash
+# Required
+export OPENROUTER_API_KEY="sk-or-v1-..."
+
+# Optional
+export OPENROUTER_SITE_URL="https://github.com/your-project"
+export OPENROUTER_SITE_NAME="Your Project"
+```
+
+## Usage Examples
+
+### CLI Usage
+
+```bash
+# List all available models
+ai-assistant models list
+
+# Get model information
+ai-assistant models info anthropic/claude-3.5-sonnet
+
+# Compare pricing
+ai-assistant models pricing --top 20
+
+# Test a model
+ai-assistant models test qwen/qwen-2.5-coder-32b --prompt "Write hello world"
+
+# Get recommendations
+ai-assistant models recommend --task code --complexity high
+```
+
+### Programmatic Usage
+
+```python
+from providers.openrouter import OpenRouterProvider
+from providers.model_selector import ModelSelector, TaskType, ComplexityLevel
+
+# Initialize provider
+provider = OpenRouterProvider({
+    "api_key": os.getenv("OPENROUTER_API_KEY"),
+    "default_model": "anthropic/claude-3.5-sonnet"
+})
+
+# Manual model selection
+response = await provider.chat(
+    messages=[{"role": "user", "content": "Hello"}],
+    model="anthropic/claude-3.5-sonnet"
+)
+
+# Automatic model selection
+models = await provider.get_available_models()
+selector = ModelSelector(models)
+
+best_model = selector.select_model(
+    task_type=TaskType.CODE_GENERATION,
+    complexity=ComplexityLevel.HIGH,
+    max_cost=0.05
+)
+
+response = await provider.chat(
+    messages=[{"role": "user", "content": "Write a binary search"}],
+    model=best_model
+)
+```
+
+## Integration with Existing Providers
+
+OpenRouter can work alongside your existing providers:
+
+```yaml
+# Priority order
+providers:
+  - ollama          # Priority 1: Local, free
+  - openrouter      # Priority 2: Multi-model access
+  - anthropic       # Priority 3: Direct API
+  - openai          # Priority 4: Direct API
+
+failover:
+  mode: auto        # Try local first, then cloud
+```
+
+## Tips for Optimal Usage
+
+1. **Start with balanced configuration**
+2. **Enable auto_select for smart routing**
+3. **Set appropriate cost limits**
+4. **Monitor usage with `ai-assistant status`**
+5. **Adjust model preferences based on your needs**
+6. **Use cheaper models for development, quality models for production**
+
+## Troubleshooting
+
+### High Costs
+
+```yaml
+openrouter:
+  prefer_cheaper: true
+  max_cost_per_request: 0.02  # Lower limit
+```
+
+### Low Quality
+
+```yaml
+openrouter:
+  prefer_cheaper: false
+  max_cost_per_request: 0.20  # Higher limit
+```
+
+### Rate Limits
+
+The system automatically handles rate limits with:
+- Circuit breaker pattern
+- Exponential backoff
+- Automatic failover
+
+## Model Selection Logic
+
+The system automatically selects models based on:
+
+1. **Task Type Detection**: Keywords in prompt
+2. **Complexity Analysis**: Prompt length and keywords
+3. **Cost Constraints**: max_cost_per_request
+4. **Quality Requirements**: prefer_cheaper setting
+5. **Availability**: Model availability on OpenRouter
+
+## Recommended Models by Use Case
+
+| Use Case | Recommended Model | Reason |
+|----------|------------------|---------|
+| Production code | claude-3.5-sonnet | Best balance |
+| Quick prototypes | qwen-2.5-coder-32b | Fast & cheap |
+| Code review | claude-3.5-sonnet | Excellent analysis |
+| Chat/support | gpt-4-turbo | Great conversation |
+| Simple tasks | qwen-2.5-7b-instruct | Ultra cheap |
+| Complex reasoning | claude-opus-4 | Highest quality |
+| High volume | qwen models | Most cost-effective |
+
+## Support
+
+For issues or questions, see:
+- [OpenRouter Guide](../docs/OPENROUTER_GUIDE.md)
+- [Model Selection Guide](../docs/MODEL_SELECTION.md)
+- [GitHub Issues](https://github.com/your-repo/issues)

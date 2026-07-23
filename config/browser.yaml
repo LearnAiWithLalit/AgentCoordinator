@@ -1,0 +1,124 @@
+# Browser Agent Configuration
+# Settings for browser automation using Playwright
+
+browser:
+  # Browser adapter to use (playwright, puppeteer, selenium)
+  # Currently only playwright is implemented
+  adapter: playwright
+
+  # Browser type: chromium, firefox, webkit
+  browser_type: chromium
+
+  # Headless mode (true = no visible browser window)
+  headless: true
+
+  # Viewport dimensions
+  viewport:
+    width: 1920
+    height: 1080
+
+  # Default timeout for operations (milliseconds)
+  timeout: 30000
+
+  # Slow motion delay (milliseconds) - useful for debugging
+  slow_mo: 0
+
+  # Custom user agent (null = use default)
+  user_agent: null
+
+  # Locale settings
+  locale: en-US
+
+  # Timezone
+  timezone: America/New_York
+
+# Screenshot settings
+screenshots:
+  # Directory for saving screenshots (relative to project root)
+  directory: ./screenshots
+
+  # Image format: png, jpeg
+  format: png
+
+  # JPEG quality (1-100, only for jpeg format)
+  quality: 90
+
+  # Auto-cleanup old screenshots
+  auto_cleanup: true
+
+  # Keep screenshots for N days
+  retention_days: 7
+
+# Session management
+session:
+  # Auto-cleanup inactive sessions
+  auto_cleanup: true
+
+  # Inactive timeout (seconds) - sessions idle longer than this are cleaned up
+  inactive_timeout: 3600  # 1 hour
+
+  # Maximum concurrent sessions
+  max_sessions: 5
+
+# Performance settings
+performance:
+  # Enable performance metrics collection
+  collect_metrics: true
+
+  # Enable network request logging
+  log_network: false
+
+  # Enable resource timing
+  resource_timing: false
+
+# Console logging
+console:
+  # Capture console logs
+  capture_logs: true
+
+  # Log levels to capture: log, info, warn, error, debug
+  log_levels:
+    - error
+    - warn
+    - log
+
+  # Maximum console logs to keep per session
+  max_logs: 100
+
+# Testing presets
+presets:
+  # Mobile device presets
+  mobile:
+    viewport:
+      width: 375
+      height: 667
+    user_agent: "Mozilla/5.0 (iPhone; CPU iPhone OS 14_0 like Mac OS X) AppleWebKit/605.1.15"
+
+  tablet:
+    viewport:
+      width: 768
+      height: 1024
+    user_agent: "Mozilla/5.0 (iPad; CPU OS 14_0 like Mac OS X) AppleWebKit/605.1.15"
+
+  desktop:
+    viewport:
+      width: 1920
+      height: 1080
+    user_agent: null
+
+# Advanced settings
+advanced:
+  # Enable browser DevTools
+  devtools: false
+
+  # Ignore HTTPS errors
+  ignore_https_errors: false
+
+  # Accept downloads
+  accept_downloads: false
+
+  # Download directory
+  downloads_path: ./downloads
+
+  # Enable browser extensions (only works in non-headless mode)
+  enable_extensions: false

@@ -1,0 +1,243 @@
+# Default Configuration for AI Assistant
+# Enhanced with Mode Management and Multi-Key Support
+
+# ============================================================================
+# PROVIDER CONFIGURATIONS
+# ============================================================================
+
+# Ollama Configuration (Local Provider)
+ollama:
+  enabled: true
+  endpoint: http://localhost:11434
+  default_model: llama3.1
+  timeout: 120
+  max_failures: 3
+  priority: 1  # Highest priority (local, free)
+  quota:
+    requests_per_day: null  # Unlimited for local
+    tokens_per_day: null
+
+# Anthropic Configuration (Cloud Provider)
+anthropic:
+  enabled: true
+  api_key: ${ANTHROPIC_API_KEY}  # Set via environment variable
+  default_model: claude-3-5-sonnet-20241022
+  max_tokens: 4096
+  timeout: 120
+  max_failures: 3
+  priority: 2  # Second priority
+  quota:
+    requests_per_day: 1000
+    tokens_per_day: 1000000
+
+# OpenAI Configuration (Cloud Provider)
+openai:
+  enabled: true
+  api_key: ${OPENAI_API_KEY}  # Set via environment variable
+  default_model: gpt-4o-mini
+  timeout: 120
+  max_failures: 3
+  priority: 3  # Third priority
+  quota:
+    requests_per_day: 1000
+    tokens_per_day: 1000000
+
+# Omniroute Configuration (Unified Multi-Model Provider - Primary)
+omniroute:
+  enabled: false  # Disabled by default, enable if you have API key
+  api_key: ${OMNIROUTE_API_KEY}  # Set via environment variable
+  default_model: anthropic/claude-3.5-sonnet
+  site_url: https://github.com/ai-assistant
+  site_name: AI Assistant
+  max_tokens: 4096
+  timeout: 120
+  max_failures: 3
+  priority: 2  # Higher priority than OpenRouter (tried first)
+  quota:
+    requests_per_day: 2000
+    tokens_per_day: 2000000
+
+  # Model preferences by task type
+  models:
+    code_generation:
+      - anthropic/claude-opus-4          # Highest quality
+      - qwen/qwen-2.5-coder-32b          # Fast & cheap
+      - anthropic/claude-3.5-sonnet      # Best quality/cost balance
+
+    chat:
+      - openai/gpt-4-turbo
+      - anthropic/claude-3.5-sonnet
+      - qwen/qwen-2.5-72b-instruct
+
+    code_review:
+      - anthropic/claude-3.5-sonnet
+      - openai/gpt-4-turbo
+      - qwen/qwen-2.5-coder-32b
+
+    simple_tasks:
+      - qwen/qwen-2.5-7b-instruct        # Cheapest
+      - anthropic/claude-3-5-haiku
+      - openai/gpt-3.5-turbo
+
+  # Automatic model selection based on task
+  auto_select: true
+
+  # Cost optimization
+  prefer_cheaper: true
+  max_cost_per_request: 0.10  # USD
+
+# OpenRouter Configuration (Unified Multi-Model Provider - Fallback)
+openrouter:
+  enabled: true
+  api_key: ${OPENROUTER_API_KEY}  # Set via environment variable
+  default_model: anthropic/claude-3.5-sonnet
+  site_url: https://github.com/ai-assistant
+  site_name: AI Assistant
+  max_tokens: 4096
+  timeout: 120
+  max_failures: 3
+  priority: 3  # Lower priority (fallback after Omniroute)
+  quota:
+    requests_per_day: 2000
+    tokens_per_day: 2000000
+
+  # Model preferences by task type
+  models:
+    code_generation:
+      - anthropic/claude-3.5-sonnet      # Best quality/cost balance
+      - qwen/qwen-2.5-coder-32b          # Fast & cheap
+      - anthropic/claude-opus-4          # Highest quality
+
+    chat:
+      - openai/gpt-4-turbo
+      - anthropic/claude-3.5-sonnet
+      - qwen/qwen-2.5-72b-instruct
+
+    code_review:
+      - anthropic/claude-3.5-sonnet
+      - openai/gpt-4-turbo
+      - qwen/qwen-2.5-coder-32b
+
+    simple_tasks:
+      - qwen/qwen-2.5-7b-instruct        # Cheapest
+      - anthropic/claude-3-5-haiku
+      - openai/gpt-3.5-turbo
+
+  # Automatic model selection based on task
+  auto_select: true
+
+  # Cost optimization
+  prefer_cheaper: true
+  max_cost_per_request: 0.10  # USD
+
+# ============================================================================
+# FAILOVER & MODE CONFIGURATION
+# ============================================================================
+
+failover:
+  # Operating Mode:
+  # - auto: Smart routing (local→cloud) with cost optimization
+  # - local_only: Only use Ollama (offline mode)
+  # - cloud_only: Only use cloud providers
+  # - hybrid_balanced: Balance between local and cloud
+  # - hybrid_cost_optimized: Minimize costs, prefer local
+  mode: auto
+
+  # Maximum retries per provider before moving to next
+  max_retries: 2
+
+  # Circuit breaker settings
+  circuit_breaker_threshold: 3  # Failures before opening circuit
+  circuit_breaker_timeout: 60   # Seconds before trying again
+
+  # Performance-based switching
+  timeout_threshold: 30  # Seconds before switching to faster provider
+
+  # Retry strategy
+  retry_backoff: true  # Use exponential backoff
+
+# ============================================================================
+# COST MANAGEMENT
+# ============================================================================
+
+cost:
+  enabled: true
+
+  # Spending limits in USD (null for unlimited)
+  daily_limit: 10.0
+  monthly_limit: 100.0
+
+  # Warning threshold (0.8 = warn at 80% of limit)
+  warning_threshold: 0.8
+
+  # Currency for display
+  currency: USD
+
+  # Per-provider daily limits
+  per_provider_limits:
+    anthropic: 5.0
+    openai: 5.0
+
+# ============================================================================
+# AGENT CONFIGURATIONS
+# ============================================================================
+
+agents:
+  # Code Agent (aider-like)
+  code:
+    enabled: true
+    allowed_providers: null  # Can use all providers
+    default_provider: ollama
+    max_context: 8000
+
+  # Hermes Chat Agent
+  chat:
+    enabled: true
+    allowed_providers: null
+    default_provider: null  # Use mode-based selection
+    max_context: 4000
+
+  # Super Memory Agent
+  memory:
+    enabled: true
+    allowed_providers: ["ollama", "anthropic"]  # Prefer quality for memory
+    default_provider: anthropic
+    max_context: 10000
+
+  # Dev Browser Agent
+  browser:
+    enabled: true
+    allowed_providers: ["ollama"]  # Light tasks, use local
+    default_provider: ollama
+    max_context: 2000
+
+# ============================================================================
+# USER PREFERENCES
+# ============================================================================
+
+user:
+  # Default agent to use
+  default_agent: chat
+
+  # Verbosity level: quiet, normal, verbose
+  verbosity: normal
+
+  # Enable streaming responses
+  streaming: true
+
+  # Auto-save configuration changes
+  auto_save: true
+
+  # Color scheme: auto, dark, light
+  color_scheme: auto
+
+# ============================================================================
+# LOGGING
+# ============================================================================
+
+logging:
+  level: INFO
+  format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+  file: ~/.aider/logs/assistant.log
+  # Mask API keys in logs
+  mask_secrets: true

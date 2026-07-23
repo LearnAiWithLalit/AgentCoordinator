@@ -1,0 +1,57 @@
+# Storage Configuration
+
+storage:
+  # Database settings
+  database_path: ./storage/ai-assistant.db
+  backup_dir: ./storage/backups
+  export_dir: ./storage/exports
+
+  # Connection settings
+  connection_pool_size: 5
+  query_timeout_seconds: 30.0
+
+  # Retention policies
+  conversation_retention_days: 365  # 0 = keep forever
+  file_history_retention_days: 365
+  session_retention_days: 365
+  usage_stats_retention_days: 730  # 2 years
+  snapshot_retention_count: 50
+  backup_retention_count: 30
+
+  # Auto-backup settings
+  auto_backup: true
+  backup_on_startup: true
+  backup_frequency: daily  # daily, weekly, monthly, never
+  backup_compress: true
+
+  # Auto-cleanup settings
+  auto_cleanup: true
+  cleanup_frequency: weekly  # daily, weekly, monthly, never
+  cleanup_on_startup: false
+
+  # Privacy settings
+  encrypt_sensitive_data: false  # Future feature
+  exclude_from_backup:
+    - api_keys
+    - secrets
+    - tokens
+
+  # Performance settings
+  enable_fts: true  # Full-text search
+  cache_preferences: true
+  batch_insert_size: 100
+
+  # Export settings
+  export_format: json  # json, markdown, csv
+  export_include_metadata: true
+  export_compress_large: true  # Compress exports > 10MB
+
+  # Maintenance settings
+  auto_vacuum: true
+  vacuum_frequency: monthly
+  rebuild_fts_frequency: monthly
+
+  # Logging
+  log_queries: false  # Debug mode only
+  log_slow_queries: true
+  slow_query_threshold_ms: 1000
